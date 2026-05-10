@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <title>Test CORS</title>
+  <style>
+    body { font-family: monospace; padding: 2rem; background: #111; color: #0f0; }
+    pre  { background: #1a1a1a; padding: 1rem; border-radius: 6px; overflow: auto; }
+    button { padding: .5rem 1rem; margin: .3rem; cursor: pointer; background: #0f0; color: #000; border: none; border-radius: 4px; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <h2>🔬 Test CORS — API Personnes</h2>
+
+  <button onclick="testerGet()">GET /personnes</button>
+  <button onclick="testerPost()">POST nouvelle personne</button>
+  <button onclick="testerRateLimit()">🔥 Simuler Rate Limit (110 requêtes)</button>
+
+  <pre id="sortie">Les résultats apparaîtront ici...</pre>
+
+  <script>
+    const BASE = 'http://localhost:3000';
+    const sortie = document.getElementById('sortie');
+
+    function afficher(data) {
+      sortie.textContent = JSON.stringify(data, null, 2);
+    }
+
+    // Test GET
+    async function testerGet() {
+      try {
+        const res  = await fetch(`${BASE}/personnes`);
+        const data = await res.json();
+        afficher(data);
+      } catch (e) {
+        sortie.textContent = '❌ Erreur CORS ou serveur : ' + e.message;
+      }
+    }
+
+    // Test POST
+    async function testerPost() {
+      try {
+        const res = await fetch(`${BASE}/personnes`, {
+          method : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body   : JSON.stringify({ nom: 'Test HTML', adresse: 'Via navigateur' }),
+        });
+        const data = await res.json();
+        afficher(data);
+      } catch (e) {
+        sortie.textContent = '❌ Erreur : ' + e.message;
+      }
+    }
+
+    // Simulation Rate Limit : envoie 110 requêtes d'affilée
+    async function testerRateLimit() {
+      sortie.textContent = '⏳ Envoi de 110 requêtes...';
+      const resultats = [];
+
+      for (let i = 1; i <= 110; i++) {
+        const res  = await fetch(`${BASE}/personnes`);
+        const data = await res.json();
+        resultats.push({ requete: i, status: res.status, reponse: data });
+
+        // Affichage en temps réel à chaque 10 requêtes ou dès qu'on est bloqué
+        if (i % 10 === 0 || res.status === 429) {
+          sortie.textContent = `Requête ${i} — Status: ${res.status}\n` +
+            JSON.stringify(data, null, 2);
+        }
+
+        // Arrêter dès qu'on est bloqué
+        if (res.status === 429) {
+          sortie.textContent += `\n\n✅ Rate limit atteint à la requête n°${i} !`;
+          break;
+        }
+      }
+    }
+  </script>
+</body>
+</html>
